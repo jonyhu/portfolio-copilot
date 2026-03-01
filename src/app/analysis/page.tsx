@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Send, Bot, User, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import Layout from '@/components/Layout';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
@@ -17,6 +17,12 @@ export default function AnalysisPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [macroViews, setMacroViews] = useState<MacroViews>(getOrCreateMacroViews());
   const [showMacroForm, setShowMacroForm] = useState(true);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
 
   // Load portfolio from localStorage
   useEffect(() => {
@@ -133,7 +139,7 @@ export default function AnalysisPage() {
     return analysis.riskAssessment + '\n\n**What would you like to explore further about your portfolio or investment strategy?**';
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
@@ -256,7 +262,7 @@ export default function AnalysisPage() {
               <p className="text-sm text-gray-600">Ask questions about your portfolio and investment strategy</p>
             </div>
             <div className="card-body">
-              <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
+              <div className="space-y-4 mb-6 max-h-[60vh] overflow-y-auto">
                 {messages.map((message) => (
                   <div key={message.id} className={`chat-message ${message.role === 'user' ? 'chat-message-user' : 'chat-message-assistant'}`}>
                     <div className={`chat-bubble ${message.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-assistant'}`}>
@@ -288,6 +294,7 @@ export default function AnalysisPage() {
                     </div>
                   </div>
                 )}
+                <div ref={chatEndRef} />
               </div>
 
               <div className="flex space-x-4">
@@ -295,7 +302,7 @@ export default function AnalysisPage() {
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyPress={handleKeyPress}
+                  onKeyDown={handleKeyDown}
                   placeholder="Ask about your portfolio, investment strategy, or request specific analysis..."
                   className="form-input flex-1"
                   disabled={isLoading}

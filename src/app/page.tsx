@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, TrendingUp, TrendingDown, Sparkles } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Edit, Trash2, TrendingUp, TrendingDown, Sparkles, RefreshCw, Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import AssetForm from '@/components/AssetForm';
 import PortfolioChart from '@/components/PortfolioChart';
@@ -9,17 +9,23 @@ import { Asset, Portfolio } from '@/types/portfolio';
 import { calculatePortfolioSummary, formatCurrency, formatPercentage, getAssetTypeLabel } from '@/lib/portfolio-utils';
 import { loadDemoData } from '@/lib/demo-data';
 import { getOrCreatePortfolio, savePortfolio } from '@/lib/portfolio-storage';
+import { createDefaultPortfolio } from '@/lib/portfolio-storage';
+import { fetchPrices } from '@/lib/price-utils';
 
 export default function PortfolioPage() {
-  const [portfolio, setPortfolio] = useState<Portfolio>(getOrCreatePortfolio());
+  const [portfolio, setPortfolio] = useState<Portfolio>(createDefaultPortfolio);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<Asset | undefined>();
-  const [summary, setSummary] = useState(calculatePortfolioSummary(portfolio));
+  const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
+  const [lastPriceUpdate, setLastPriceUpdate] = useState<string | null>(null);
 
-  // Update summary whenever portfolio changes
+  // Load portfolio from localStorage on mount (avoids SSR hydration mismatch)
   useEffect(() => {
-    setSummary(calculatePortfolioSummary(portfolio));
-  }, [portfolio]);
+    setPortfolio(getOrCreatePortfolio());
+  }, []);
+
+  // Derive summary from portfolio (no extra state or re-render needed)
+  const summary = useMemo(() => calculatePortfolioSummary(portfolio), [portfolio]);
 
   // Save portfolio to localStorage whenever it changes
   useEffect(() => {
@@ -69,6 +75,33 @@ export default function PortfolioPage() {
   const handleCancelForm = () => {
     setIsFormOpen(false);
     setEditingAsset(undefined);
+  };
+
+  const handleRefreshPrices = async () => {
+    if (portfolio.assets.length === 0 || isRefreshingPrices) return;
+
+    setIsRefreshingPrices(true);
+    try {
+      const tickers = portfolio.assets.map(a => a.ticker);
+      const quotes = await fetchPrices(tickers);
+
+      setPortfolio(prev => ({
+        ...prev,
+        assets: prev.assets.map(asset => {
+          const quote = quotes.find(q => q.ticker === asset.ticker.toUpperCase());
+          if (quote && quote.price !== null) {
+            return { ...asset, currentPrice: quote.price };
+          }
+          return asset;
+        }),
+        updatedAt: new Date().toISOString(),
+      }));
+      setLastPriceUpdate(new Date().toLocaleTimeString());
+    } catch (error) {
+      console.error('Failed to refresh prices:', error);
+    } finally {
+      setIsRefreshingPrices(false);
+    }
   };
 
   const handleLoadDemoData = () => {
@@ -183,11 +216,33 @@ export default function PortfolioPage() {
             <div className="card">
               <div className="card-header">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900">Assets</h3>
-                  <button onClick={handleAddAsset} className="btn-primary">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Asset
-                  </button>
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900">Assets</h3>
+                    {lastPriceUpdate && (
+                      <p className="text-xs text-gray-500">Prices updated at {lastPriceUpdate}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {portfolio.assets.length > 0 && (
+                      <button
+                        onClick={handleRefreshPrices}
+                        disabled={isRefreshingPrices}
+                        className="btn-secondary"
+                        title="Fetch live prices from Yahoo Finance"
+                      >
+                        {isRefreshingPrices ? (
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                        )}
+                        {isRefreshingPrices ? 'Updating...' : 'Refresh Prices'}
+                      </button>
+                    )}
+                    <button onClick={handleAddAsset} className="btn-primary">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Asset
+                    </button>
+                  </div>
                 </div>
               </div>
               <div className="card-body">
@@ -245,17 +300,17 @@ export default function PortfolioPage() {
                                   <div className={`font-semibold ${gainLoss >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                     {gainLoss >= 0 ? '+' : ''}{formatCurrency(gainLoss)}
                                   </div>
-                                  <div className={`text-gray-500 ${gainLoss >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                  <div className={`text-sm ${gainLoss >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                                     ({gainLoss >= 0 ? '+' : ''}{formatPercentage(calculateAssetGainLossPercent(asset))})
                                   </div>
                                 </div>
                               </td>
                               <td className="table-cell text-right">
                                 <div className="flex justify-end space-x-2">
-                                  <button onClick={() => handleEditAsset(asset)} className="p-2 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded-lg transition-colors">
+                                  <button onClick={() => handleEditAsset(asset)} className="p-2 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded-lg transition-colors" title="Edit asset" aria-label={`Edit ${asset.ticker}`}>
                                     <Edit className="w-4 h-4" />
                                   </button>
-                                  <button onClick={() => handleDeleteAsset(asset.id)} className="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors">
+                                  <button onClick={() => handleDeleteAsset(asset.id)} className="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors" title="Delete asset" aria-label={`Delete ${asset.ticker}`}>
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>

@@ -1,25 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import Layout from '@/components/Layout';
 import PortfolioChart from '@/components/PortfolioChart';
-import { Portfolio, PortfolioSummary } from '@/types/portfolio';
+import { Portfolio } from '@/types/portfolio';
 import { calculatePortfolioSummary, formatCurrency, getAssetTypeLabel } from '@/lib/portfolio-utils';
+import { loadPortfolio } from '@/lib/portfolio-storage';
 
 export default function ChartsPage() {
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null);
 
-  // Load portfolio from localStorage
+  // Load portfolio from localStorage using shared utility
   useEffect(() => {
-    const savedPortfolio = localStorage.getItem('portfolio');
+    const savedPortfolio = loadPortfolio();
     if (savedPortfolio) {
-      const parsedPortfolio = JSON.parse(savedPortfolio);
-      setPortfolio(parsedPortfolio);
-      setSummary(calculatePortfolioSummary(parsedPortfolio));
+      setPortfolio(savedPortfolio);
     }
   }, []);
+
+  const summary = useMemo(
+    () => portfolio ? calculatePortfolioSummary(portfolio) : null,
+    [portfolio]
+  );
 
   if (!portfolio || !summary) {
     return (
@@ -93,8 +96,8 @@ export default function ChartsPage() {
     <Layout>
       <div className="space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Portfolio Charts</h1>
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gradient">Portfolio Charts</h1>
           <p className="text-gray-600">Visual insights for deeper portfolio thinking</p>
         </div>
 

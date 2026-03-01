@@ -158,7 +158,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-600">Framework:</span>
-                  <span className="text-sm font-medium text-gray-900">Next.js 14</span>
+                  <span className="text-sm font-medium text-gray-900">Next.js 15</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-600">AI Model:</span>

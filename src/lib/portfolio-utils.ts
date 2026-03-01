@@ -103,9 +103,9 @@ export function validateAsset(asset: Partial<Asset>): string[] {
 }
 
 export function generatePortfolioId(): string {
-  return `portfolio_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  return `portfolio_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 }
 
 export function generateAssetId(): string {
-  return `asset_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  return `asset_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 } 
